@@ -1,0 +1,23 @@
+# Architecture
+
+The CLI validates invocation parameters. The TUI owns terminal state, menu navigation, forms and rendering. Its benchmark worker publishes progress and results through a bounded queue. Dropping the job requests cancellation and disconnects the reader before joining the worker. The monitor independently samples Windows counters and replaces a single pending snapshot.
+
+CPU, DRAM, GPU and storage modules own workload setup, timing, validation and cleanup. Diagnostics reuse the quick CPU kernels, RAM verifier and GPU adapter setup. The storage verifier uses the same exclusive temporary-file path as benchmarks. Statistics and report import/export are independent of terminal rendering. Methodology 2 aligns RAM scaling sample harnesses. Report schema 3 adds derived statistics computed from raw measurements. Schemas 1 and 2 remain readable.
+
+Rust owns all host code. Existing inline x86 assembly preserves scalar arithmetic and explicit branch instructions. WGSL runs GPU workloads through wgpu on Vulkan or DirectX 12. C and C++ source, SDK redistributables and HLSL are absent. Windows system APIs use the system ABI. Event handles are uniquely owned and closed on the query thread, and query strings and output slots remain valid through each synchronous call.
+
+SIMD calls depend on runtime CPU and OS feature detection. The dependent-load kernels use indices from prebuilt in-allocation cycles. Windows overlapped I/O keeps buffer and request addresses stable and cancels and drains pending operations before release. Windows-specific system and storage code uses conditional compilation. Linux still needs OS telemetry, storage metadata and temporary-file support, console cancellation and build and runtime validation.
+
+## Telemetry boundaries
+
+The Radeon provider loads the driver's ADLX library from System32 and checks its ABI major version before initialization. Its C exports use the C calling convention and its read-only interface methods use the Windows system ABI. It owns one library reference, one initialized session and one reference per returned object. The system interface is borrowed. The worker releases every object before ending the session and unloading the library. Vendor pointers never cross threads. No tuning interfaces are called.
+
+Windows storage health maps the default local volume to a single disk extent. The physical-device handle requests zero data access, and is used only for the documented health property and SMART prediction IOCTLs. The data descriptor is bounds checked, with integer counters kept at 128 bits. The SMART vendor-specific payload is discarded.
+
+NVML searches System32 and the documented NVSMI folder under the Windows-supplied Program Files location. It runs only as a fallback to ADLX. On Windows x86-64, initialization, shutdown and query exports use their documented C ABI. Utilization is a two-`u32` C struct, and framebuffer memory is a three-`u64` C struct. Native device handles are borrowed from the initialized session. The monitor owns the session and DLL reference and calls shutdown before unloading. Failed calls discard their output. No vendor object or function pointer crosses threads.
+
+Monitor navigation requests shutdown and reaps a worker after its pending provider call returns. Application exit restores terminal state before joining the draining worker. CUDA or vendor kernel interfaces are outside this release. The scoped GPU readback guard calls wgpu unmap after the mapped view is released and on early return from pending map operations. Windows thread CPU time uses GetThreadTimes with a borrowed pseudo-handle and caller-owned FILETIME outputs.
+
+The governor shares only the eligible adapter name, under a mutex, while the actual GPU workload owns its scope. The benchmark waits neither on a vendor call nor on a monitor sample. The monitor samples and checks the published association before requesting cancellation. The current strategy admits only unique, name-matched AMD adapters. A multi-AMD setup needs a stronger physical identity mapping.
+
+Windows processor relationships supply SMT flags, raw efficiency classes, processor group counts and NUMA node IDs. The labels preserve Windows semantics. Process working set uses the Kernel32 process memory API and a borrowed pseudo-handle, with a matching C layout and a writable caller-owned buffer. [Processor relationship documentation](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-processor_relationship) · [NVML device query documentation](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html)
